@@ -8,6 +8,10 @@ A terminal tab for VS Code and Cursor that shows Persian, Arabic and Hebrew the 
 
 VS Code's terminal runs on xterm.js, which has no right-to-left support ([xtermjs/xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701)), and extensions can't change how that terminal draws text ([microsoft/vscode#28571](https://github.com/microsoft/vscode/issues/28571)). BiDi Terminal opens its own terminal in an editor tab, with [xterm-addon-bidi](https://github.com/A2M33/xterm-addon-bidi) doing the layout. It runs your normal shell, so `git`, `npm` and Claude Code work as usual.
 
+## Install
+
+Download `bidi-terminal-0.1.0.vsix` from the [latest release](https://github.com/A2M33/bidi-terminal/releases/latest). In VS Code or Cursor, open the Extensions view, click `...` at the top and choose **Install from VSIX...**.
+
 ## Use
 
 Open the command palette and run **BiDi Terminal: New BiDi Terminal**. The tab follows your terminal font, font size and color theme.
