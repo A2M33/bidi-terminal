@@ -1,0 +1,28 @@
+/** Messages between the extension and the terminal webview. */
+
+export interface TerminalSettings {
+  fontFamily: string;
+  /** Fonts for RTL letters, drawn through a scaled alias placed after the first font. */
+  rtlFonts: string[];
+  rtlFontScale: number;
+  fontSize: number;
+  lineHeight: number;
+  direction: "auto" | "ltr" | "rtl";
+  reorder: "auto" | "always" | "never";
+}
+
+export type ToWebview =
+  | { type: "settings"; settings: TerminalSettings }
+  | { type: "output"; data: string }
+  | { type: "exit"; code: number };
+
+export type FromWebview =
+  | { type: "ready"; cols: number; rows: number }
+  | { type: "input"; data: string }
+  | { type: "resize"; cols: number; rows: number };
+
+/** Keeps a terminal size sane before it reaches the pty. */
+export function clampSize(cols: number, rows: number): { cols: number; rows: number } {
+  const fix = (n: number, fallback: number) => (Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), 1000) : fallback);
+  return { cols: fix(cols, 80), rows: fix(rows, 24) };
+}

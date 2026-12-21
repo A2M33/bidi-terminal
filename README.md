@@ -1,0 +1,44 @@
+# BiDi Terminal
+
+A terminal tab for VS Code and Cursor that shows Persian, Arabic and Hebrew the way you read them: letters join, words run right to left, and file paths stay in one piece.
+
+| VS Code terminal | BiDi Terminal |
+|---|---|
+| ![PowerShell in the VS Code terminal: Persian file names with letters apart and words backwards](https://raw.githubusercontent.com/A2M33/bidi-terminal/main/docs/before.png) | ![The same command in BiDi Terminal: joined letters in right-to-left order](https://raw.githubusercontent.com/A2M33/bidi-terminal/main/docs/after.png) |
+
+VS Code's terminal runs on xterm.js, which has no right-to-left support ([xtermjs/xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701)), and extensions can't change how that terminal draws text ([microsoft/vscode#28571](https://github.com/microsoft/vscode/issues/28571)). BiDi Terminal opens its own terminal in an editor tab, with [xterm-addon-bidi](https://github.com/A2M33/xterm-addon-bidi) doing the layout. It runs your normal shell, so `git`, `npm` and Claude Code work as usual.
+
+## Use
+
+Open the command palette and run **BiDi Terminal: New BiDi Terminal**. The tab follows your terminal font, font size and color theme.
+
+Copy with `Ctrl+C` while text is selected (`Cmd+C` on macOS). Without a selection, `Ctrl+C` stops the running program.
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `bidiTerminal.shell` | VS Code's default shell | Shell to run |
+| `bidiTerminal.direction` | `auto` | Paragraph direction of each line: `auto`, `ltr` or `rtl` |
+| `bidiTerminal.reorder` | `auto` | `auto` reorders shell output and leaves full-screen programs, which lay out their own right-to-left text, to letter joining only |
+| `bidiTerminal.rtlFonts` | per system | Font for Persian, Arabic and Hebrew letters: Tahoma on Windows, Geeza Pro on macOS, Noto Sans Arabic on Linux. `[]` turns it off |
+| `bidiTerminal.rtlFontScale` | `85` | Size of that font in percent. Lower it if the first letter of a word looks cut off |
+
+Most coding fonts have no Persian or Arabic letters, so the browser borrows them from another font. On Windows the default list ends in Courier New, whose Arabic letters are wider than a Consolas cell, and the terminal clipped the start of each word. The extension puts a scaled copy of a better font right after yours.
+
+## How it works
+
+The extension starts your shell with the `node-pty` that VS Code ships for its own terminal, so it needs no native build. Output goes to a webview running xterm.js with the WebGL renderer and the BiDi addon. The terminal buffer keeps the text in the order the program wrote it, so copying gives you the original.
+
+## Build
+
+```sh
+npm install
+npm run build
+npm test
+npx @vscode/vsce package
+```
+
+## License
+
+MIT

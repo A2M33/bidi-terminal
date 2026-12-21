@@ -1,0 +1,110 @@
+import { Terminal, type ITheme } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
+import { BidiAddon } from "xterm-addon-bidi";
+import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
+import type { FromWebview, TerminalSettings, ToWebview } from "./protocol";
+
+declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
+const vscode = acquireVsCodeApi();
+
+/** Terminal colours from the active VS Code theme. */
+function themeFromCss(): ITheme {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string) => css.getPropertyValue(`--vscode-${name}`).trim() || undefined;
+  return {
+    background: v("terminal-background") ?? v("panel-background"),
+    foreground: v("terminal-foreground") ?? v("foreground"),
+    cursor: v("terminalCursor-foreground") ?? v("terminal-foreground"),
+    selectionBackground: v("terminal-selectionBackground"),
+    black: v("terminal-ansiBlack"),
+    red: v("terminal-ansiRed"),
+    green: v("terminal-ansiGreen"),
+    yellow: v("terminal-ansiYellow"),
+    blue: v("terminal-ansiBlue"),
+    magenta: v("terminal-ansiMagenta"),
+    cyan: v("terminal-ansiCyan"),
+    white: v("terminal-ansiWhite"),
+    brightBlack: v("terminal-ansiBrightBlack"),
+    brightRed: v("terminal-ansiBrightRed"),
+    brightGreen: v("terminal-ansiBrightGreen"),
+    brightYellow: v("terminal-ansiBrightYellow"),
+    brightBlue: v("terminal-ansiBrightBlue"),
+    brightMagenta: v("terminal-ansiBrightMagenta"),
+    brightCyan: v("terminal-ansiBrightCyan"),
+    brightWhite: v("terminal-ansiBrightWhite"),
+  };
+}
+
+const term = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss() });
+const fit = new FitAddon();
+term.loadAddon(fit);
+term.open(document.getElementById("terminal")!);
+try {
+  const webgl = new WebglAddon();
+  webgl.onContextLoss(() => webgl.dispose());
+  term.loadAddon(webgl);
+} catch {
+  // No WebGL: xterm.js keeps its DOM renderer, which the BiDi addon also supports.
+}
+
+let bidi: BidiAddon | undefined;
+const fontStyle = document.createElement("style");
+document.head.appendChild(fontStyle);
+
+async function applySettings(s: TerminalSettings): Promise<void> {
+  let family = s.fontFamily;
+  if (s.rtlFonts.length > 0) {
+    fontStyle.textContent = rtlFontFace(s.rtlFonts, s.rtlFontScale);
+    // Load the alias before xterm.js measures and rasterizes with it.
+    await document.fonts.load(`${s.fontSize}px "${RTL_ALIAS}"`, "سא").catch(() => undefined);
+    family = withRtlFallback(family, [RTL_ALIAS]);
+  } else {
+    fontStyle.textContent = "";
+  }
+  term.options.fontFamily = family;
+  term.options.fontSize = s.fontSize;
+  term.options.lineHeight = s.lineHeight;
+  if (!bidi || bidi.options.direction !== s.direction || bidi.options.reorder !== s.reorder) {
+    bidi?.dispose();
+    bidi = new BidiAddon({ direction: s.direction, reorder: s.reorder });
+    term.loadAddon(bidi);
+  }
+  fit.fit();
+}
+
+// Copy with Ctrl+C when text is selected (Cmd+C on macOS works natively); otherwise Ctrl+C goes to the shell.
+term.attachCustomKeyEventHandler((e) => {
+  if (e.type === "keydown" && e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "c" && term.hasSelection()) {
+    void navigator.clipboard.writeText(term.getSelection());
+    term.clearSelection();
+    return false;
+  }
+  return true;
+});
+
+term.onData((data) => vscode.postMessage({ type: "input", data }));
+term.onResize(({ cols, rows }) => vscode.postMessage({ type: "resize", cols, rows }));
+
+window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
+  const message = event.data;
+  switch (message.type) {
+    case "settings":
+      void applySettings(message.settings);
+      break;
+    case "output":
+      term.write(message.data);
+      break;
+    case "exit":
+      term.write(`\r\n\x1b[2m[process exited with code ${message.code}]\x1b[0m\r\n`);
+      break;
+  }
+});
+
+new ResizeObserver(() => fit.fit()).observe(document.getElementById("terminal")!);
+// Theme changes rewrite the CSS variables on <html>.
+new MutationObserver(() => (term.options.theme = themeFromCss())).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+
+fit.fit();
+term.focus();
+vscode.postMessage({ type: "ready", cols: term.cols, rows: term.rows });

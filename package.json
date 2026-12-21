@@ -1,0 +1,88 @@
+{
+  "name": "bidi-terminal",
+  "displayName": "BiDi Terminal",
+  "description": "A terminal that shows Persian, Arabic and Hebrew right: joined letters and right-to-left words",
+  "version": "0.1.0",
+  "publisher": "A2M33",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/A2M33/bidi-terminal.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "terminal",
+    "rtl",
+    "bidi",
+    "persian",
+    "farsi",
+    "arabic",
+    "hebrew"
+  ],
+  "main": "dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "bidiTerminal.new",
+        "title": "New BiDi Terminal",
+        "category": "BiDi Terminal"
+      }
+    ],
+    "configuration": {
+      "title": "BiDi Terminal",
+      "properties": {
+        "bidiTerminal.direction": {
+          "type": "string",
+          "enum": ["auto", "ltr", "rtl"],
+          "default": "auto",
+          "description": "Paragraph direction of each line. auto follows the first strong letter."
+        },
+        "bidiTerminal.reorder": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "default": "auto",
+          "description": "auto reorders plain shell output and leaves full-screen programs (which lay out their own text) to join letters only."
+        },
+        "bidiTerminal.shell": {
+          "type": "string",
+          "default": "",
+          "description": "Shell to run. Empty uses VS Code's default shell."
+        },
+        "bidiTerminal.rtlFonts": {
+          "type": ["array", "null"],
+          "items": { "type": "string" },
+          "default": null,
+          "description": "Fonts for Persian, Arabic and Hebrew letters, used after your terminal font. null picks one for your system (Tahoma on Windows, Geeza Pro on macOS, Noto Sans Arabic on Linux); [] turns this off."
+        },
+        "bidiTerminal.rtlFontScale": {
+          "type": "number",
+          "default": 85,
+          "minimum": 50,
+          "maximum": 150,
+          "description": "Size of the RTL font in percent. Lower it if the first letter of a word looks cut off."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "~5.6.0",
+    "xterm-addon-bidi": "^0.2.0"
+  }
+}
