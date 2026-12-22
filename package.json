@@ -2,9 +2,18 @@
   "name": "bidi-terminal",
   "displayName": "BiDi Terminal",
   "description": "A terminal that shows Persian, Arabic and Hebrew right: joined letters and right-to-left words",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "A2M33",
   "license": "MIT",
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#0b1b33",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/A2M33/bidi-terminal#readme",
+  "bugs": {
+    "url": "https://github.com/A2M33/bidi-terminal/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/A2M33/bidi-terminal.git"
@@ -22,7 +31,8 @@
     "persian",
     "farsi",
     "arabic",
-    "hebrew"
+    "hebrew",
+    "right-to-left"
   ],
   "main": "dist/extension.js",
   "activationEvents": [],
@@ -39,13 +49,21 @@
       "properties": {
         "bidiTerminal.direction": {
           "type": "string",
-          "enum": ["auto", "ltr", "rtl"],
+          "enum": [
+            "auto",
+            "ltr",
+            "rtl"
+          ],
           "default": "auto",
           "description": "Paragraph direction of each line. auto follows the first strong letter."
         },
         "bidiTerminal.reorder": {
           "type": "string",
-          "enum": ["auto", "always", "never"],
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
           "default": "auto",
           "description": "auto reorders plain shell output and leaves full-screen programs (which lay out their own text) to join letters only."
         },
@@ -55,8 +73,13 @@
           "description": "Shell to run. Empty uses VS Code's default shell."
         },
         "bidiTerminal.rtlFonts": {
-          "type": ["array", "null"],
-          "items": { "type": "string" },
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
           "default": null,
           "description": "Fonts for Persian, Arabic and Hebrew letters, used after your terminal font. null picks one for your system (Tahoma on Windows, Geeza Pro on macOS, Noto Sans Arabic on Linux); [] turns this off."
         },

@@ -10,7 +10,7 @@ VS Code's terminal runs on xterm.js, which has no right-to-left support ([xtermj
 
 ## Install
 
-Download `bidi-terminal-0.1.0.vsix` from the [latest release](https://github.com/A2M33/bidi-terminal/releases/latest). In VS Code or Cursor, open the Extensions view, click `...` at the top and choose **Install from VSIX...**.
+Download the `.vsix` file from the [latest release](https://github.com/A2M33/bidi-terminal/releases/latest). In VS Code or Cursor, open the Extensions view, click `...` at the top and choose **Install from VSIX...**.
 
 ## Use
 

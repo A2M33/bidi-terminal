@@ -7,3 +7,5 @@ build.mjs
 tsconfig.json
 .github/**
 *.vsix
+package-lock.json
+.gitignore
