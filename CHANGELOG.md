@@ -2,7 +2,7 @@
 
 ## 0.1.1
 
-- Extension icon and store listing details. No change to the terminal.
+- Extension icon, store listing details and third-party license notices. No change to the terminal.
 
 ## 0.1.0
 
