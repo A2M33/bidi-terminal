@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- macOS and Linux: Persian, Arabic and Hebrew file names show correctly when VS Code starts without a system locale. Before, `ls` printed codes such as `\332\257`.
+- macOS and Linux: a wrong `bidiTerminal.shell` path shows "File not found".
+- macOS: the shell starts as a login shell, so it reads `~/.zprofile`.
+
 ## 0.4.0
 
 - `Ctrl+F` searches the output (`Cmd+F` on macOS).
