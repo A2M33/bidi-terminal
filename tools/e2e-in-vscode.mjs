@@ -1,19 +1,40 @@
-// End-to-end check in a real VS Code on Windows: "Open in BiDi Terminal" on a
+// End-to-end check in a real VS Code on Windows, macOS or Linux: "Open in BiDi Terminal" on a
 // folder, links, find, restart after exit, and the error for a wrong shell path.
-// The VS Code folder must not hold a "data" folder: portable mode ignores the test's settings.
+// There must be no "data" folder next to the VS Code executable: portable mode ignores the test's settings.
+// Linux needs xclip.
 // Opens a page of a local test server in your default browser and replaces the clipboard.
-// Usage: node tools/e2e-in-vscode.mjs <playwright-core index.mjs> <portable VS Code folder> <empty work folder>
+// Usage: node tools/e2e-in-vscode.mjs <playwright-core index.mjs> <VS Code executable> <empty work folder>
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const [pwPath, vscodeDir, workDir] = process.argv.slice(2).map((p) => path.resolve(p));
+const [pwPath, executable, workDir] = process.argv.slice(2).map((p) => path.resolve(p));
 const { chromium } = await import(pathToFileURL(pwPath).href);
 const extension = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const port = 9335;
-if (existsSync(path.join(vscodeDir, "data"))) throw new Error("remove the data folder from the VS Code folder first");
+if (existsSync(path.join(path.dirname(executable), "data"))) throw new Error("remove the data folder next to the VS Code executable first");
+const windows = process.platform === "win32";
+const mac = process.platform === "darwin";
+const mod = mac ? "Meta" : "Control";
+
+/** The same steps for PowerShell and for bash or zsh. */
+const sh = windows
+  ? {
+      cwdTo: (file) => `[IO.File]::WriteAllText('${file}', (Get-Location).Path)`,
+      clipboardTo: (file) => `[IO.File]::WriteAllText('${file}', (Get-Clipboard))`,
+      show: (...lines) => ["cls", ...lines.map((l) => `'${l}'`)].join("; "),
+      list: "ls -Name",
+      missing: "C:\\nope\\missing.exe",
+    }
+  : {
+      cwdTo: (file) => `pwd > '${file}'`,
+      clipboardTo: (file) => `${mac ? "pbpaste" : "xclip -o -selection clipboard"} > '${file}'`,
+      show: (...lines) => ["clear", ...lines.map((l) => `echo '${l}'`)].join("; "),
+      list: "ls",
+      missing: "/nope/missing",
+    };
 
 const demo = path.join(workDir, "demo");
 const folder = path.join(demo, "گزارش‌ها");
@@ -31,10 +52,12 @@ settings();
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 for (const k of Object.keys(env)) if (k.startsWith("VSCODE_")) delete env[k];
+// An app started from the Dock or a desktop menu may get no locale.
+if (!windows) for (const k of ["LANG", "LC_ALL", "LC_CTYPE"]) delete env[k];
 const code = spawn(
-  path.join(vscodeDir, "Code.exe"),
-  [demo, `--extensionDevelopmentPath=${extension}`, `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(workDir, "user")}`, `--extensions-dir=${path.join(workDir, "ext")}`, "--skip-welcome", "--skip-release-notes", `--force-device-scale-factor=${process.env.SCALE ?? 2}`],
-  { env, stdio: "ignore" }
+  executable,
+  [demo, ...(process.platform === "linux" ? ["--no-sandbox"] : []), `--extensionDevelopmentPath=${extension}`, `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(workDir, "user")}`, `--extensions-dir=${path.join(workDir, "ext")}`, "--skip-welcome", "--skip-release-notes", `--force-device-scale-factor=${process.env.SCALE ?? 2}`],
+  { env, stdio: "ignore", detached: !windows }
 );
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +100,7 @@ try {
   };
   const marker = (name) => path.join(workDir, name);
   const cwdFrom = (name) => until(name, () => existsSync(marker(name)) && readFileSync(marker(name), "utf8").trim());
-  const report = (name) => `[IO.File]::WriteAllText('${marker(name)}', (Get-Location).Path)`;
+  const report = (name) => sh.cwdTo(marker(name));
 
   const skip = page.getByText("Continue without Signing In");
   if (await skip.waitFor({ timeout: 4000 }).then(() => true, () => false)) await skip.click();
@@ -88,9 +111,15 @@ try {
   await run(report("first.txt"));
   if ((await cwdFrom("first.txt")) !== folder) throw new Error("started in the wrong folder");
   console.log("ok: opens in the folder picked in the Explorer");
-  await run("ls -Name");
+  await run(sh.list);
   await sleep(1500);
   await page.screenshot({ path: marker("1-open-here.png") });
+  if (!windows) {
+    await run(`locale charmap > '${marker("charmap.txt")}'`);
+    const charmap = await cwdFrom("charmap.txt");
+    if (charmap !== "UTF-8") throw new Error(`the shell's character set is ${charmap}`);
+    console.log("ok: the shell uses UTF-8");
+  }
 
   // A link inside right-to-left text: find it by hovering, then Ctrl+click both ends.
   // The default browser must ask this server for the page.
@@ -100,7 +129,7 @@ try {
     res.end("ok");
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  await run(`cls; 'مستندات http://127.0.0.1:${server.address().port}/fa را ببینید'`);
+  await run(sh.show(`مستندات http://127.0.0.1:${server.address().port}/fa را ببینید`));
   await sleep(1500);
   const screen = await frame.locator(".xterm-screen").boundingBox();
   const hits = [];
@@ -117,28 +146,28 @@ try {
   if (visits) throw new Error("a plain click opened the link");
   for (const x of [hits[1], hits.at(-2)]) {
     const before = visits;
-    await page.keyboard.down("Control");
+    await page.keyboard.down(mod);
     await page.mouse.move(screen.x + x, screen.y + 9);
     await sleep(200);
     await at(x);
-    await page.keyboard.up("Control");
+    await page.keyboard.up(mod);
     await until("the browser to open the link", () => visits > before);
   }
   console.log(`ok: Ctrl+click opens a link in right-to-left text (columns at ${hits[0]}-${hits.at(-1)} px)`);
   await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
 
   // Find: the newest match first, Enter goes up. The case of the copied text tells the matches apart.
-  await run("cls; 'Report سلام'; 'report دنیا'");
+  await run(sh.show("Report سلام", "report دنیا"));
   await sleep(1500);
   const input = frame.locator("#find input");
   const copied = async (name) => {
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Control+c");
+    await page.keyboard.press(`${mod}+c`);
     await sleep(500);
-    await run(`[IO.File]::WriteAllText('${marker(name)}', (Get-Clipboard))`);
+    await run(sh.clipboardTo(marker(name)));
     return cwdFrom(name);
   };
-  await page.keyboard.press("Control+f");
+  await page.keyboard.press(`${mod}+f`);
   await input.waitFor({ timeout: 5000 });
   await page.keyboard.insertText("nothing like this");
   await frame.getByText("No results").waitFor({ timeout: 5000 });
@@ -148,9 +177,9 @@ try {
   await page.screenshot({ path: marker("5-find.png") });
   await input.fill("REPORT");
   const newest = await copied("newest.txt");
-  await run("cls; 'Report سلام'; 'report دنیا'");
+  await run(sh.show("Report سلام", "report دنیا"));
   await sleep(1500);
-  await page.keyboard.press("Control+f");
+  await page.keyboard.press(`${mod}+f`);
   await input.fill("REPORT");
   await page.keyboard.press("Enter");
   const older = await copied("older.txt");
@@ -166,7 +195,7 @@ try {
   if ((await cwdFrom("second.txt")) !== folder) throw new Error("restarted in the wrong folder");
   console.log("ok: Enter starts the shell again in the same folder");
 
-  settings({ "bidiTerminal.shell": "C:\\nope\\missing.exe" });
+  settings({ "bidiTerminal.shell": sh.missing });
   await sleep(1500);
   const all = await openHere("گزارش");
   await all.find((f) => f !== frame).locator(".xterm").click();
@@ -189,6 +218,9 @@ try {
   server?.close();
   server?.closeAllConnections();
   await browser?.close().catch(() => undefined);
-  // Code.exe starts helper processes; end them all.
-  if (code?.pid) try { execFileSync("taskkill", ["/PID", String(code.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+  // VS Code starts helper processes; end them all.
+  try {
+    if (windows) execFileSync("taskkill", ["/PID", String(code.pid), "/T", "/F"], { stdio: "ignore" });
+    else process.kill(-code.pid, "SIGKILL");
+  } catch {}
 }

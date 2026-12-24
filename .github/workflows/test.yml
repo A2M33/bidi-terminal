@@ -19,7 +19,12 @@ jobs:
       - run: npm test
 
   vscode:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows, macos, ubuntu]
+    name: VS Code on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 15
     defaults:
       run:
@@ -35,14 +40,34 @@ jobs:
       - run: npm install --no-save playwright-core
       - name: Get VS Code
         run: |
-          curl -sSL --fail --retry 3 -o vscode.zip https://update.code.visualstudio.com/latest/win32-x64-archive/stable
-          7z x -bd -y -ovscode vscode.zip > /dev/null
+          get() { curl -sSL --fail --retry 3 -o vscode.archive "https://update.code.visualstudio.com/latest/$1/stable"; }
+          mkdir vscode
+          case "$RUNNER_OS" in
+            Windows)
+              get win32-x64-archive
+              7z x -bd -y -ovscode vscode.archive > /dev/null
+              exe=vscode/Code.exe ;;
+            macOS)
+              get darwin-arm64
+              ditto -xk vscode.archive vscode
+              exe=$(ls -d vscode/*.app/Contents/MacOS/*) ;;
+            Linux)
+              get linux-x64
+              tar -xzf vscode.archive -C vscode --strip-components=1
+              sudo apt-get update -q > /dev/null
+              sudo apt-get install -yq xvfb xclip xdg-utils fonts-noto-core fonts-dejavu-core > /dev/null
+              exe=vscode/code ;;
+          esac
+          echo "VSCODE_EXE=$exe" >> "$GITHUB_ENV"
       - name: Check the extension in VS Code
-        run: node tools/e2e-in-vscode.mjs node_modules/playwright-core/index.mjs vscode e2e
+        run: |
+          run=()
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1280x800x24"); export BROWSER=curl; fi
+          "${run[@]}" node tools/e2e-in-vscode.mjs node_modules/playwright-core/index.mjs "$VSCODE_EXE" e2e
         env:
-          SCALE: 1 # the runner has a 1024x768 screen
+          SCALE: 1 # the Windows runner has a 1024x768 screen
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.os }}
           path: e2e/*.png
