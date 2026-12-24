@@ -3,6 +3,7 @@
 ## 0.3.0
 
 - `Ctrl+Click` opens web links (`Cmd+Click` on macOS), also inside right-to-left text.
+- Links whose text differs from their address show the address on hover.
 
 ## 0.2.0
 
