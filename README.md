@@ -2,9 +2,9 @@
 
 A terminal tab for VS Code and Cursor that shows Persian, Arabic and Hebrew the way you read them: letters join, words run right to left, and file paths stay in one piece.
 
-| VS Code terminal | BiDi Terminal |
-|---|---|
-| ![PowerShell in the VS Code terminal: Persian file names with letters apart and words backwards](https://raw.githubusercontent.com/A2M33/bidi-terminal/main/docs/before.png) | ![The same command in BiDi Terminal: joined letters in right-to-left order](https://raw.githubusercontent.com/A2M33/bidi-terminal/main/docs/after.png) |
+![The same commands in the VS Code terminal and in BiDi Terminal: on the left Persian letters stand apart and run backwards, on the right they join and read right to left](https://raw.githubusercontent.com/A2M33/bidi-terminal/main/docs/demo.gif)
+
+Left: the VS Code terminal. Right: BiDi Terminal.
 
 VS Code's terminal runs on xterm.js, which has no right-to-left support ([xtermjs/xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701)), and extensions can't change how that terminal draws text ([microsoft/vscode#28571](https://github.com/microsoft/vscode/issues/28571)). BiDi Terminal opens its own terminal in an editor tab, with [xterm-addon-bidi](https://github.com/A2M33/xterm-addon-bidi) doing the layout. It runs your normal shell, so `git`, `npm` and Claude Code work as usual.
 
@@ -17,6 +17,10 @@ In VS Code, download the `.vsix` file from the [latest release](https://github.c
 ## Use
 
 Open the command palette and run **BiDi Terminal: New BiDi Terminal**. The tab follows your terminal font, font size and color theme.
+
+To start in a certain folder, right-click it in the Explorer and choose **Open in BiDi Terminal**. On a file, the terminal starts in the folder that holds it.
+
+When the shell exits, press `Enter` to start it again in the same tab.
 
 Copy with `Ctrl+C` while text is selected (`Cmd+C` on macOS). Without a selection, `Ctrl+C` stops the running program.
 
