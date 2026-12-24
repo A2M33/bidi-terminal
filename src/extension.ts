@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { folderOf } from "./cwd";
 import { loadNodePty, type Pty } from "./pty";
 import { RTL_FONTS } from "./fonts";
-import { clampSize, type FromWebview, type TerminalSettings, type ToWebview } from "./protocol";
+import { clampSize, webLink, type FromWebview, type TerminalSettings, type ToWebview } from "./protocol";
 
 let counter = 0;
 
@@ -93,6 +93,11 @@ function openTerminal(context: vscode.ExtensionContext, folder?: string): void {
           if (pty) pty.write(message.data);
           else if (message.data === "\r") start();
           break;
+        case "openLink": {
+          const uri = webLink(message.uri);
+          if (uri) void vscode.env.openExternal(vscode.Uri.parse(uri, true));
+          break;
+        }
         case "resize":
           size = clampSize(message.cols, message.rows);
           pty?.resize(size.cols, size.rows);

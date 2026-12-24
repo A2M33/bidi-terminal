@@ -53,7 +53,7 @@ const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 for (const k of Object.keys(env)) if (k.startsWith("VSCODE_")) delete env[k];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, fn, ms = 20000) {
+async function until(what, fn, ms = 45000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) {
     const value = await Promise.resolve(fn()).catch(() => undefined);
     if (value) return value;
@@ -71,8 +71,10 @@ try {
     ["X:\\", `--extensionDevelopmentPath=${extension}`, `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(workDir, "user")}`, `--extensions-dir=${path.join(workDir, "ext")}`, "--skip-welcome", "--skip-release-notes", "--force-device-scale-factor=1.5"],
     { env, stdio: "ignore" }
   );
-  browser = await until("VS Code debug port", () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
-  page = await until("workbench window", () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes("workbench")));
+  // Connect once the window exists: a connection made earlier may never see it.
+  await until("VS Code window", async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).some((t) => t.url.includes("workbench")));
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  page = await until("workbench page", () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes("workbench")));
   const skip = page.getByText("Continue without Signing In");
   if (await skip.waitFor({ timeout: 3000 }).then(() => true, () => false)) await skip.click();
   await until("workbench", () => page.locator(".monaco-workbench .part.editor").count());
@@ -157,7 +159,8 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close().catch(() => undefined);
-  code?.kill();
+  // Code.exe starts helper processes; end them all.
+  if (code?.pid) try { execFileSync("taskkill", ["/PID", String(code.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
   await sleep(1500);
   execFileSync("subst", ["X:", "/D"]);
 }

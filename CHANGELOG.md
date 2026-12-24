@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- `Ctrl+Click` opens web links (`Cmd+Click` on macOS), also inside right-to-left text.
+
 ## 0.2.0
 
 - Right-click a file or folder in the Explorer and choose **Open in BiDi Terminal** to start there.

@@ -5,7 +5,7 @@ import { build } from "esbuild";
 const { outputFiles } = await build({ entryPoints: ["src/fonts.ts", "src/protocol.ts"], bundle: false, format: "esm", write: false, outdir: "out" });
 const load = async (name) => import("data:text/javascript;base64," + Buffer.from(outputFiles.find((f) => f.path.includes(name)).text).toString("base64"));
 const { splitFamilies, withRtlFallback } = await load("fonts");
-const { clampSize } = await load("protocol");
+const { clampSize, webLink } = await load("protocol");
 
 test("splits font lists on top-level commas only", () => {
   assert.deepEqual(splitFamilies("Consolas, 'Courier New', monospace"), ["Consolas", "'Courier New'", "monospace"]);
@@ -26,6 +26,12 @@ test("clamps terminal sizes", () => {
   assert.deepEqual(clampSize(120.7, 30), { cols: 120, rows: 30 });
   assert.deepEqual(clampSize(0, NaN), { cols: 80, rows: 24 });
   assert.deepEqual(clampSize(5000, 2), { cols: 1000, rows: 2 });
+});
+
+test("opens web links only", () => {
+  assert.equal(webLink("https://example.com/a?b=1"), "https://example.com/a?b=1");
+  assert.equal(webLink("http://localhost:3000"), "http://localhost:3000/");
+  for (const uri of ["file:///C:/Windows/System32/calc.exe", "command:workbench.action.quit", "vscode://x/y", "javascript:alert(1)", "not a link", ""]) assert.equal(webLink(uri), undefined);
 });
 
 test("builds a scaled alias font face", async () => {

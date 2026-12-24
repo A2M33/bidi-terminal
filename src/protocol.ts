@@ -19,7 +19,18 @@ export type ToWebview =
 export type FromWebview =
   | { type: "ready"; cols: number; rows: number }
   | { type: "input"; data: string }
+  | { type: "openLink"; uri: string }
   | { type: "resize"; cols: number; rows: number };
+
+/** Programs choose the links they print, so only web pages may open. Returns the address to open, or undefined. */
+export function webLink(uri: string): string | undefined {
+  try {
+    const url = new URL(uri);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Keeps a terminal size sane before it reaches the pty. */
 export function clampSize(cols: number, rows: number): { cols: number; rows: number } {

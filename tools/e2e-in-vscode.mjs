@@ -1,8 +1,8 @@
 // End-to-end check in a real VS Code on Windows: "Open in BiDi Terminal" on a
-// folder, restart after exit, and the error for a wrong shell path.
+// folder, links, restart after exit, and the error for a wrong shell path.
 // The VS Code folder must not hold a "data" folder: portable mode ignores the test's settings.
 // Usage: node tools/e2e-in-vscode.mjs <playwright-core index.mjs> <portable VS Code folder> <empty work folder>
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -36,7 +36,7 @@ const code = spawn(
 );
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, fn, ms = 20000) {
+async function until(what, fn, ms = 45000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) {
     const value = await Promise.resolve(fn()).catch(() => undefined);
     if (value) return value;
@@ -47,8 +47,10 @@ async function until(what, fn, ms = 20000) {
 let browser;
 let page;
 try {
-  browser = await until("VS Code debug port", () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
-  page = await until("workbench window", () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes("workbench")));
+  // Connect once the window exists: a connection made earlier may never see it.
+  await until("VS Code window", async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).some((t) => t.url.includes("workbench")));
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  page = await until("workbench page", () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes("workbench")));
   const terminals = async () => {
     const found = [];
     for (const f of page.frames()) if (await f.locator(".xterm").count().catch(() => 0)) found.push(f);
@@ -83,6 +85,37 @@ try {
   await sleep(1500);
   await page.screenshot({ path: marker("1-open-here.png") });
 
+  // A link inside right-to-left text: find it by hovering, then Ctrl+click both ends.
+  await run("cls; 'مستندات https://example.com/fa را ببینید'");
+  await sleep(1500);
+  const screen = await frame.locator(".xterm-screen").boundingBox();
+  const hits = [];
+  for (let x = 4; x < Math.min(screen.width, 560); x += 8) {
+    await page.mouse.move(screen.x + x, screen.y + 9);
+    await sleep(40);
+    if (await frame.locator(".xterm-cursor-pointer").count()) hits.push(x);
+  }
+  if (hits.length < 5) throw new Error("no link found");
+  await page.screenshot({ path: marker("4-link.png") });
+  const dialog = page.locator(".monaco-dialog-box");
+  const at = (x) => page.mouse.click(screen.x + x, screen.y + 9);
+  await at(hits[2]);
+  await sleep(700);
+  if (await dialog.count()) throw new Error("a plain click opened the link");
+  for (const x of [hits[1], hits.at(-2)]) {
+    await page.keyboard.down("Control");
+    await page.mouse.move(screen.x + x, screen.y + 9);
+    await sleep(200);
+    await at(x);
+    await page.keyboard.up("Control");
+    await dialog.waitFor({ timeout: 5000 });
+    if (!(await dialog.innerText()).includes("https://example.com/fa")) throw new Error("wrong link: " + (await dialog.innerText()));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached", timeout: 5000 });
+  }
+  console.log(`ok: Ctrl+click opens a link in right-to-left text (columns at ${hits[0]}-${hits.at(-1)} px)`);
+  await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
+
   await run("exit 3");
   await sleep(2500);
   await page.screenshot({ path: marker("2-exit.png") });
@@ -113,5 +146,6 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close().catch(() => undefined);
-  code.kill();
+  // Code.exe starts helper processes; end them all.
+  if (code?.pid) try { execFileSync("taskkill", ["/PID", String(code.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
 }

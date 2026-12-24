@@ -1,5 +1,6 @@
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { BidiAddon } from "xterm-addon-bidi";
 import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
@@ -36,7 +37,13 @@ function themeFromCss(): ITheme {
   };
 }
 
-const term = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss() });
+/** Opens a link on Ctrl+click (Cmd+click on macOS), like VS Code's terminal. */
+function openLink(event: MouseEvent, uri: string): void {
+  if (navigator.platform.startsWith("Mac") ? event.metaKey : event.ctrlKey) vscode.postMessage({ type: "openLink", uri });
+}
+
+const term = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss(), linkHandler: { activate: openLink } });
+term.loadAddon(new WebLinksAddon(openLink));
 const fit = new FitAddon();
 term.loadAddon(fit);
 term.open(document.getElementById("terminal")!);
