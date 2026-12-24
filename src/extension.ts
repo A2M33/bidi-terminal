@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { folderOf } from "./cwd";
 import { loadNodePty, type Pty } from "./pty";
 import { RTL_FONTS } from "./fonts";
+import { checkShell, shellArgs, shellEnv } from "./shell";
 import { clampSize, webLink, type FromWebview, type TerminalSettings, type ToWebview } from "./protocol";
 
 let counter = 0;
@@ -61,12 +62,13 @@ function openTerminal(context: vscode.ExtensionContext, folder?: string): void {
     const shell = defaultShell();
     const cwd = folder ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME;
     try {
-      pty = loadNodePty(vscode.env.appRoot).spawn(shell, [], {
+      checkShell(shell);
+      pty = loadNodePty(vscode.env.appRoot).spawn(shell, shellArgs(shell, process.platform), {
         name: "xterm-256color",
         cols: size.cols,
         rows: size.rows,
         cwd,
-        env: { ...process.env, TERM_PROGRAM: "bidi-terminal", COLORTERM: "truecolor" },
+        env: shellEnv(process.env, process.platform),
       });
     } catch (error) {
       const text = `Could not start ${shell} in ${cwd}\n${(error as Error).message}`;
