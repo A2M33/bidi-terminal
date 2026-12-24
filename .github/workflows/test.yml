@@ -17,3 +17,30 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+
+  vscode:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright-core
+      - name: Get VS Code
+        run: |
+          curl -sSL --fail --retry 3 -o vscode.zip https://update.code.visualstudio.com/latest/win32-x64-archive/stable
+          7z x -bd -y -ovscode vscode.zip > /dev/null
+      - name: Check the extension in VS Code
+        run: node tools/e2e-in-vscode.mjs node_modules/playwright-core/index.mjs vscode e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: e2e/*.png
