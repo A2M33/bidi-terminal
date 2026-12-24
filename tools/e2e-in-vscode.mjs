@@ -22,7 +22,7 @@ mkdirSync(path.dirname(settingsFile), { recursive: true });
 const settings = (extra = {}) =>
   writeFileSync(
     settingsFile,
-    JSON.stringify({ "workbench.startupEditor": "none", "security.workspace.trust.enabled": false, "telemetry.telemetryLevel": "off", "update.mode": "none", "chat.disableAIFeatures": true, "terminal.integrated.fontSize": 16, ...extra })
+    JSON.stringify({ "workbench.startupEditor": "none", "security.workspace.trust.enabled": false, "telemetry.telemetryLevel": "off", "update.mode": "none", "git.enabled": false, "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true, "terminal.integrated.fontSize": 16, ...extra })
   );
 settings();
 
@@ -31,7 +31,7 @@ delete env.ELECTRON_RUN_AS_NODE;
 for (const k of Object.keys(env)) if (k.startsWith("VSCODE_")) delete env[k];
 const code = spawn(
   path.join(vscodeDir, "Code.exe"),
-  [demo, `--extensionDevelopmentPath=${extension}`, `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(workDir, "user")}`, `--extensions-dir=${path.join(workDir, "ext")}`, "--skip-welcome", "--skip-release-notes", "--force-device-scale-factor=2"],
+  [demo, `--extensionDevelopmentPath=${extension}`, `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(workDir, "user")}`, `--extensions-dir=${path.join(workDir, "ext")}`, "--skip-welcome", "--skip-release-notes", `--force-device-scale-factor=${process.env.SCALE ?? 2}`],
   { env, stdio: "ignore" }
 );
 

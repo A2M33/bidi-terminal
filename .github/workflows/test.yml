@@ -39,6 +39,8 @@ jobs:
           7z x -bd -y -ovscode vscode.zip > /dev/null
       - name: Check the extension in VS Code
         run: node tools/e2e-in-vscode.mjs node_modules/playwright-core/index.mjs vscode e2e
+        env:
+          SCALE: 1 # the runner has a 1024x768 screen
       - uses: actions/upload-artifact@v4
         if: always()
         with:
