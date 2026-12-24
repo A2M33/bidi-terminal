@@ -12,7 +12,8 @@ export class FindBar {
 
   constructor(
     private readonly term: Terminal,
-    private readonly search: SearchAddon
+    private readonly search: SearchAddon,
+    private readonly onToggle: () => void
   ) {
     this.bar.id = "find";
     this.bar.hidden = true;
@@ -44,8 +45,13 @@ export class FindBar {
     });
   }
 
+  get isOpen(): boolean {
+    return !this.bar.hidden;
+  }
+
   open(): void {
     this.bar.hidden = false;
+    this.onToggle();
     const selected = this.term.getSelection();
     if (selected && !selected.includes("\n")) this.input.value = selected;
     this.status.textContent = "";
@@ -56,6 +62,7 @@ export class FindBar {
   /** Closes the bar. The match stays selected, so it can be copied. */
   private close(): void {
     this.bar.hidden = true;
+    this.onToggle();
     this.term.focus();
   }
 

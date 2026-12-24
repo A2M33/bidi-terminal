@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 
-const { outputFiles } = await build({ entryPoints: ["src/fonts.ts", "src/protocol.ts"], bundle: false, format: "esm", write: false, outdir: "out" });
+const { outputFiles } = await build({ entryPoints: ["src/fonts.ts", "src/protocol.ts", "src/keys.ts"], bundle: false, format: "esm", write: false, outdir: "out" });
 const load = async (name) => import("data:text/javascript;base64," + Buffer.from(outputFiles.find((f) => f.path.includes(name)).text).toString("base64"));
 const { splitFamilies, withRtlFallback } = await load("fonts");
 const { clampSize, webLink } = await load("protocol");
@@ -26,6 +26,15 @@ test("clamps terminal sizes", () => {
   assert.deepEqual(clampSize(120.7, 30), { cols: 120, rows: 30 });
   assert.deepEqual(clampSize(0, NaN), { cols: 80, rows: 24 });
   assert.deepEqual(clampSize(5000, 2), { cols: 1000, rows: 2 });
+});
+
+test("finds shortcut letters on other keyboard layouts", async () => {
+  const { isLetter } = await load("keys");
+  assert.ok(isLetter({ key: "F", code: "KeyF" }, "f"));
+  assert.ok(isLetter({ key: "ب", code: "KeyF" }, "f")); // Persian
+  assert.ok(isLetter({ key: "ز", code: "KeyC" }, "c"));
+  assert.ok(!isLetter({ key: "j", code: "KeyC" }, "c")); // Dvorak: that key types j
+  assert.ok(isLetter({ key: "c", code: "KeyI" }, "c")); // and c is here
 });
 
 test("opens web links only", () => {

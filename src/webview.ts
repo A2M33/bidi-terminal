@@ -6,13 +6,14 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { BidiAddon } from "xterm-addon-bidi";
 import { FindBar } from "./find";
 import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
+import { isLetter } from "./keys";
 import type { FromWebview, TerminalSettings, ToWebview } from "./protocol";
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
 const vscode = acquireVsCodeApi();
 
-/** Terminal colours from the active VS Code theme. */
-function themeFromCss(): ITheme {
+/** Terminal colours from the active VS Code theme. While finding, the selection is the match. */
+function themeFromCss(finding = false): ITheme {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(`--vscode-${name}`).trim() || undefined;
   return {
@@ -20,7 +21,7 @@ function themeFromCss(): ITheme {
     foreground: v("terminal-foreground") ?? v("foreground"),
     cursor: v("terminalCursor-foreground") ?? v("terminal-foreground"),
     selectionBackground: v("terminal-selectionBackground"),
-    selectionInactiveBackground: v("terminal-inactiveSelectionBackground") ?? v("terminal-selectionBackground"),
+    selectionInactiveBackground: (finding ? v("terminal-findMatchBackground") ?? v("editor-findMatchBackground") : undefined) ?? v("terminal-inactiveSelectionBackground") ?? v("terminal-selectionBackground"),
     black: v("terminal-ansiBlack"),
     red: v("terminal-ansiRed"),
     green: v("terminal-ansiGreen"),
@@ -94,13 +95,15 @@ async function applySettings(s: TerminalSettings): Promise<void> {
 
 const search = new SearchAddon();
 term.loadAddon(search);
-const findBar = new FindBar(term, search);
+const findBar = new FindBar(term, search, () => applyTheme());
+function applyTheme(): void {
+  term.options.theme = themeFromCss(findBar.isOpen);
+}
 window.addEventListener(
   "keydown",
   (e) => {
     const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-    // e.code: Ctrl+F also has to work while a Persian or Arabic keyboard layout is on.
-    if (!mod || e.shiftKey || e.altKey || e.code !== "KeyF") return;
+    if (!mod || e.shiftKey || e.altKey || !isLetter(e, "f")) return;
     e.preventDefault();
     e.stopPropagation();
     findBar.open();
@@ -110,7 +113,7 @@ window.addEventListener(
 
 // Copy with Ctrl+C when text is selected (Cmd+C on macOS works natively); otherwise Ctrl+C goes to the shell.
 term.attachCustomKeyEventHandler((e) => {
-  if (e.type === "keydown" && e.ctrlKey && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === "c" || e.code === "KeyC") && term.hasSelection()) {
+  if (e.type === "keydown" && e.ctrlKey && !e.shiftKey && !e.altKey && isLetter(e, "c") && term.hasSelection()) {
     void navigator.clipboard.writeText(term.getSelection());
     term.clearSelection();
     return false;
@@ -140,7 +143,7 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
 
 new ResizeObserver(() => fit.fit()).observe(document.getElementById("terminal")!);
 // Theme changes rewrite the CSS variables on <html>.
-new MutationObserver(() => (term.options.theme = themeFromCss())).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
 
 fit.fit();
 term.focus();
