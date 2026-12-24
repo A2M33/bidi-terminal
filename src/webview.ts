@@ -96,7 +96,9 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
       term.write(message.data);
       break;
     case "exit":
-      term.write(`\r\n\x1b[2m[process exited with code ${message.code}]\x1b[0m\r\n`);
+      // Wait for pending output, then undo the screen, mouse and paste modes a killed program may have left on.
+      // Only leave the alternate screen when it is active: the sequence also moves the cursor.
+      term.write("", () => term.write(`${term.buffer.active.type === "alternate" ? "\x1b[?1049l" : ""}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?1l\x1b[?25h\x1b[0m\r\n\x1b[2m[process exited with code ${message.code}, press Enter to start again]\x1b[0m\r\n`));
       break;
   }
 });

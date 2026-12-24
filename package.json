@@ -2,7 +2,7 @@
   "name": "bidi-terminal",
   "displayName": "BiDi Terminal",
   "description": "A terminal that shows Persian, Arabic and Hebrew right: joined letters and right-to-left words",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "A2M33",
   "license": "MIT",
   "icon": "icon.png",
@@ -42,8 +42,28 @@
         "command": "bidiTerminal.new",
         "title": "New BiDi Terminal",
         "category": "BiDi Terminal"
+      },
+      {
+        "command": "bidiTerminal.openHere",
+        "title": "Open in BiDi Terminal",
+        "category": "BiDi Terminal"
       }
     ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "bidiTerminal.openHere",
+          "when": "resourceScheme == file",
+          "group": "navigation@31"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "bidiTerminal.openHere",
+          "when": "false"
+        }
+      ]
+    },
     "configuration": {
       "title": "BiDi Terminal",
       "properties": {

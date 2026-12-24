@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
+import { folderOf } from "./cwd";
 import { loadNodePty, type Pty } from "./pty";
 import { RTL_FONTS } from "./fonts";
 import { clampSize, type FromWebview, type TerminalSettings, type ToWebview } from "./protocol";
@@ -7,7 +8,12 @@ import { clampSize, type FromWebview, type TerminalSettings, type ToWebview } fr
 let counter = 0;
 
 export function activate(context: vscode.ExtensionContext): void {
-  context.subscriptions.push(vscode.commands.registerCommand("bidiTerminal.new", () => openTerminal(context)));
+  context.subscriptions.push(
+    vscode.commands.registerCommand("bidiTerminal.new", () => openTerminal(context)),
+    vscode.commands.registerCommand("bidiTerminal.openHere", (uri?: vscode.Uri) =>
+      openTerminal(context, uri?.scheme === "file" ? folderOf(uri.fsPath) : undefined)
+    )
+  );
 }
 
 export function deactivate(): void {}
@@ -36,7 +42,7 @@ function defaultShell(): string {
   return process.platform === "win32" ? "powershell.exe" : process.env.SHELL || "/bin/bash";
 }
 
-function openTerminal(context: vscode.ExtensionContext): void {
+function openTerminal(context: vscode.ExtensionContext, folder?: string): void {
   const media = vscode.Uri.joinPath(context.extensionUri, "dist");
   const panel = vscode.window.createWebviewPanel("bidiTerminal", `BiDi Terminal${++counter > 1 ? ` ${counter}` : ""}`, vscode.ViewColumn.Active, {
     enableScripts: true,
@@ -48,25 +54,25 @@ function openTerminal(context: vscode.ExtensionContext): void {
 
   const post = (message: ToWebview) => void panel.webview.postMessage(message);
   let pty: Pty | undefined;
+  let size = clampSize(80, 24);
   const disposables: vscode.Disposable[] = [];
 
-  const start = (cols: number, rows: number) => {
-    let nodePty;
+  const start = () => {
+    const shell = defaultShell();
+    const cwd = folder ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME;
     try {
-      nodePty = loadNodePty(vscode.env.appRoot);
+      pty = loadNodePty(vscode.env.appRoot).spawn(shell, [], {
+        name: "xterm-256color",
+        cols: size.cols,
+        rows: size.rows,
+        cwd,
+        env: { ...process.env, TERM_PROGRAM: "bidi-terminal", COLORTERM: "truecolor" },
+      });
     } catch (error) {
-      post({ type: "output", data: `\x1b[31m${(error as Error).message.replace(/\n/g, "\r\n")}\x1b[0m\r\n` });
+      const text = `Could not start ${shell} in ${cwd}\n${(error as Error).message}`;
+      post({ type: "output", data: `\x1b[31m${text.replace(/\r?\n/g, "\r\n")}\x1b[0m\r\n\x1b[2m[press Enter to try again]\x1b[0m\r\n` });
       return;
     }
-    const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME;
-    const size = clampSize(cols, rows);
-    pty = nodePty.spawn(defaultShell(), [], {
-      name: "xterm-256color",
-      cols: size.cols,
-      rows: size.rows,
-      cwd,
-      env: { ...process.env, TERM_PROGRAM: "bidi-terminal", COLORTERM: "truecolor" },
-    });
     const out = pty.onData((data) => post({ type: "output", data }));
     const exit = pty.onExit(({ exitCode }) => {
       post({ type: "exit", code: exitCode });
@@ -80,16 +86,17 @@ function openTerminal(context: vscode.ExtensionContext): void {
       switch (message.type) {
         case "ready":
           post({ type: "settings", settings: readSettings() });
-          if (!pty) start(message.cols, message.rows);
+          size = clampSize(message.cols, message.rows);
+          if (!pty) start();
           break;
         case "input":
-          pty?.write(message.data);
+          if (pty) pty.write(message.data);
+          else if (message.data === "\r") start();
           break;
-        case "resize": {
-          const size = clampSize(message.cols, message.rows);
+        case "resize":
+          size = clampSize(message.cols, message.rows);
           pty?.resize(size.cols, size.rows);
           break;
-        }
       }
     },
     undefined,
