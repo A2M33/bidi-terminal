@@ -146,9 +146,11 @@ try {
   const list = shots.map((s, i) => `file '${s.file.replace(/\\/g, "/")}'\nduration ${(((shots[i + 1]?.at ?? s.at + 1500) - s.at) / 1000).toFixed(3)}`).join("\n");
   writeFileSync(path.join(workDir, "frames.txt"), list + `\nfile '${shots.at(-1).file.replace(/\\/g, "/")}'\n`);
   const px = (n) => Math.round(n * ratio);
-  const crop = `crop=${px(box.width)}:${px(Math.min(box.height, 330))}:${px(box.x)}:${px(box.y)}`;
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", path.join(workDir, "frames.txt"), "-vf", `${crop},fps=12,split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`, path.join(workDir, "demo.gif")]);
-  console.log(`${shots.length} frames, crop ${crop}`);
+  // Cut the empty right side of each pane so the text stays readable in a README.
+  const pane = (x) => `crop=${px(460)}:${px(240)}:${px(x)}:${px(box.y)}`;
+  const panes = (stack) => `split[l][r];[l]${pane(box.x)}[a];[r]${pane(box.x + box.width / 2)}[b];[a][b]${stack}`;
+  for (const [name, stack] of [["demo.gif", "hstack"], ["demo-stacked.gif", "vstack"]]) execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", path.join(workDir, "frames.txt"), "-vf", `${panes(stack)},fps=12,split[c][d];[c]palettegen=max_colors=64:stats_mode=full[p];[d][p]paletteuse=dither=none:diff_mode=rectangle`, path.join(workDir, name)]);
+  console.log(`${shots.length} frames`);
 } catch (error) {
   await page?.screenshot({ path: path.join(workDir, "failed.png") }).catch(() => undefined);
   console.error(error);
