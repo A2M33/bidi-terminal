@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- `Ctrl+F` searches the output (`Cmd+F` on macOS).
+- `Ctrl+C` copies the selection while a Persian, Arabic or Hebrew keyboard layout is on.
+
 ## 0.3.0
 
 - `Ctrl+Click` opens web links (`Cmd+Click` on macOS), also inside right-to-left text.

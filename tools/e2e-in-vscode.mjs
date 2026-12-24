@@ -1,7 +1,7 @@
 // End-to-end check in a real VS Code on Windows: "Open in BiDi Terminal" on a
-// folder, links, restart after exit, and the error for a wrong shell path.
+// folder, links, find, restart after exit, and the error for a wrong shell path.
 // The VS Code folder must not hold a "data" folder: portable mode ignores the test's settings.
-// Opens a page of a local test server in your default browser.
+// Opens a page of a local test server in your default browser and replaces the clipboard.
 // Usage: node tools/e2e-in-vscode.mjs <playwright-core index.mjs> <portable VS Code folder> <empty work folder>
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -126,6 +126,36 @@ try {
   }
   console.log(`ok: Ctrl+click opens a link in right-to-left text (columns at ${hits[0]}-${hits.at(-1)} px)`);
   await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
+
+  // Find: the newest match first, Enter goes up. The case of the copied text tells the matches apart.
+  await run("cls; 'Report سلام'; 'report دنیا'");
+  await sleep(1500);
+  const input = frame.locator("#find input");
+  const copied = async (name) => {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+c");
+    await sleep(500);
+    await run(`[IO.File]::WriteAllText('${marker(name)}', (Get-Clipboard))`);
+    return cwdFrom(name);
+  };
+  await page.keyboard.press("Control+f");
+  await input.waitFor({ timeout: 5000 });
+  await page.keyboard.insertText("nothing like this");
+  await frame.getByText("No results").waitFor({ timeout: 5000 });
+  await input.fill("دنیا");
+  await sleep(500);
+  if (await frame.getByText("No results").count()) throw new Error("Persian text not found");
+  await page.screenshot({ path: marker("5-find.png") });
+  await input.fill("REPORT");
+  const newest = await copied("newest.txt");
+  await run("cls; 'Report سلام'; 'report دنیا'");
+  await sleep(1500);
+  await page.keyboard.press("Control+f");
+  await input.fill("REPORT");
+  await page.keyboard.press("Enter");
+  const older = await copied("older.txt");
+  if (newest !== "report" || older !== "Report") throw new Error(`find order: ${newest}, ${older}`);
+  console.log("ok: Ctrl+F finds the newest match, Enter the one above it");
 
   await run("exit 3");
   await sleep(2500);

@@ -20,6 +20,8 @@ Open the command palette and run **BiDi Terminal: New BiDi Terminal**. The tab f
 
 To start in a certain folder, right-click it in the Explorer and choose **Open in BiDi Terminal**. On a file, the terminal starts in the folder that holds it.
 
+`Ctrl+F` searches the output (`Cmd+F` on macOS). `Enter` goes to older matches, `Shift+Enter` to newer ones.
+
 `Ctrl+Click` opens a web link (`Cmd+Click` on macOS), also inside right-to-left text.
 
 When the shell exits, press `Enter` to start it again in the same tab.

@@ -1,8 +1,10 @@
 import { Terminal, type ILinkHandler, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { BidiAddon } from "xterm-addon-bidi";
+import { FindBar } from "./find";
 import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
 import type { FromWebview, TerminalSettings, ToWebview } from "./protocol";
 
@@ -18,6 +20,7 @@ function themeFromCss(): ITheme {
     foreground: v("terminal-foreground") ?? v("foreground"),
     cursor: v("terminalCursor-foreground") ?? v("terminal-foreground"),
     selectionBackground: v("terminal-selectionBackground"),
+    selectionInactiveBackground: v("terminal-inactiveSelectionBackground") ?? v("terminal-selectionBackground"),
     black: v("terminal-ansiBlack"),
     red: v("terminal-ansiRed"),
     green: v("terminal-ansiGreen"),
@@ -37,9 +40,11 @@ function themeFromCss(): ITheme {
   };
 }
 
+const isMac = navigator.platform.startsWith("Mac");
+
 /** Opens a link on Ctrl+click (Cmd+click on macOS), like VS Code's terminal. */
 function openLink(event: MouseEvent, uri: string): void {
-  if (navigator.platform.startsWith("Mac") ? event.metaKey : event.ctrlKey) vscode.postMessage({ type: "openLink", uri });
+  if (isMac ? event.metaKey : event.ctrlKey) vscode.postMessage({ type: "openLink", uri });
 }
 
 /** Links whose text can differ from their address (OSC 8): show the address on hover. */
@@ -87,9 +92,25 @@ async function applySettings(s: TerminalSettings): Promise<void> {
   fit.fit();
 }
 
+const search = new SearchAddon();
+term.loadAddon(search);
+const findBar = new FindBar(term, search);
+window.addEventListener(
+  "keydown",
+  (e) => {
+    const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    // e.code: Ctrl+F also has to work while a Persian or Arabic keyboard layout is on.
+    if (!mod || e.shiftKey || e.altKey || e.code !== "KeyF") return;
+    e.preventDefault();
+    e.stopPropagation();
+    findBar.open();
+  },
+  true
+);
+
 // Copy with Ctrl+C when text is selected (Cmd+C on macOS works natively); otherwise Ctrl+C goes to the shell.
 term.attachCustomKeyEventHandler((e) => {
-  if (e.type === "keydown" && e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "c" && term.hasSelection()) {
+  if (e.type === "keydown" && e.ctrlKey && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === "c" || e.code === "KeyC") && term.hasSelection()) {
     void navigator.clipboard.writeText(term.getSelection());
     term.clearSelection();
     return false;

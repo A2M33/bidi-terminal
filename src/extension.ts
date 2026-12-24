@@ -137,6 +137,13 @@ function html(webview: vscode.Webview, media: vscode.Uri): string {
 <style>
   html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: var(--vscode-terminal-background, var(--vscode-panel-background)); }
   #terminal { position: absolute; inset: 4px 0 0 8px; }
+  #find { position: absolute; top: 0; right: 16px; z-index: 20; display: flex; align-items: center; gap: 4px; padding: 5px 6px; color: var(--vscode-editorWidget-foreground); background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-editorWidget-border, transparent); border-top: 0; border-radius: 0 0 4px 4px; box-shadow: 0 2px 8px var(--vscode-widget-shadow); font: var(--vscode-font-size) var(--vscode-font-family); }
+  #find[hidden] { display: none; }
+  #find input { width: 200px; padding: 3px 6px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; outline: none; }
+  #find input:focus { border-color: var(--vscode-focusBorder); }
+  #find button { width: 24px; height: 24px; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+  #find button:hover { background: var(--vscode-toolbar-hoverBackground); }
+  #find button:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 </style>
 </head>
 <body>
