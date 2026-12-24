@@ -63,7 +63,11 @@ try {
   const openHere = async (name) => {
     const before = (await terminals()).length;
     await page.locator(".explorer-folders-view .monaco-list-row", { hasText: name }).first().click({ button: "right" });
-    await page.getByText("Open in BiDi Terminal", { exact: true }).click();
+    // VS Code ignores a click that comes right after the menu opens.
+    const item = page.getByText("Open in BiDi Terminal", { exact: true });
+    await item.waitFor();
+    await sleep(600);
+    await item.click();
     const all = await until("terminal webview", async () => ((await terminals()).length > before ? terminals() : undefined));
     await sleep(3000);
     return all;
