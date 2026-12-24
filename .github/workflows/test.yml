@@ -55,14 +55,22 @@ jobs:
               get linux-x64
               tar -xzf vscode.archive -C vscode --strip-components=1
               sudo apt-get update -q > /dev/null
-              sudo apt-get install -yq xvfb xclip xdg-utils fonts-noto-core fonts-dejavu-core > /dev/null
+              sudo apt-get install -yq xvfb xclip fonts-noto-core fonts-dejavu-core > /dev/null
               exe=vscode/code ;;
           esac
           echo "VSCODE_EXE=$exe" >> "$GITHUB_ENV"
       - name: Check the extension in VS Code
         run: |
           run=()
-          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1280x800x24"); export BROWSER=curl; fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            run=(xvfb-run -a -s "-screen 0 1280x800x24")
+            # No desktop, so no default browser: fetch the page instead.
+            mkdir bin
+            printf '#!/bin/sh\necho "xdg-open $*" >> "%s/xdg-open.log"\nexec curl -s "$1"\n' "$PWD" > bin/xdg-open
+            chmod +x bin/xdg-open
+            export PATH="$PWD/bin:$PATH"
+          fi
+          trap 'cat xdg-open.log 2>/dev/null || true' EXIT
           "${run[@]}" node tools/e2e-in-vscode.mjs node_modules/playwright-core/index.mjs "$VSCODE_EXE" e2e
         env:
           SCALE: 1 # the Windows runner has a 1024x768 screen
