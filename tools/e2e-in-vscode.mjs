@@ -45,7 +45,7 @@ mkdirSync(path.dirname(settingsFile), { recursive: true });
 const settings = (extra = {}) =>
   writeFileSync(
     settingsFile,
-    JSON.stringify({ "workbench.startupEditor": "none", "security.workspace.trust.enabled": false, "telemetry.telemetryLevel": "off", "update.mode": "none", "git.enabled": false, "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true, "terminal.integrated.fontSize": 16, ...extra })
+    JSON.stringify({ "workbench.startupEditor": "none", "window.menuStyle": "custom", "security.workspace.trust.enabled": false, "telemetry.telemetryLevel": "off", "update.mode": "none", "git.enabled": false, "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true, "terminal.integrated.fontSize": 16, ...extra })
   );
 settings();
 
