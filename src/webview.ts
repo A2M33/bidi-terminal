@@ -1,4 +1,4 @@
-import { Terminal, type ITheme } from "@xterm/xterm";
+import { Terminal, type ILinkHandler, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
@@ -42,7 +42,14 @@ function openLink(event: MouseEvent, uri: string): void {
   if (navigator.platform.startsWith("Mac") ? event.metaKey : event.ctrlKey) vscode.postMessage({ type: "openLink", uri });
 }
 
-const term = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss(), linkHandler: { activate: openLink } });
+/** Links whose text can differ from their address (OSC 8): show the address on hover. */
+const linkHandler: ILinkHandler = {
+  activate: openLink,
+  hover: (_event, uri) => (term.element!.title = uri),
+  leave: () => term.element!.removeAttribute("title"),
+};
+
+const term: Terminal = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss(), linkHandler });
 term.loadAddon(new WebLinksAddon(openLink));
 const fit = new FitAddon();
 term.loadAddon(fit);

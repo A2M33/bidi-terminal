@@ -1,9 +1,11 @@
 // End-to-end check in a real VS Code on Windows: "Open in BiDi Terminal" on a
 // folder, links, restart after exit, and the error for a wrong shell path.
 // The VS Code folder must not hold a "data" folder: portable mode ignores the test's settings.
+// Opens a page of a local test server in your default browser.
 // Usage: node tools/e2e-in-vscode.mjs <playwright-core index.mjs> <portable VS Code folder> <empty work folder>
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -22,7 +24,7 @@ mkdirSync(path.dirname(settingsFile), { recursive: true });
 const settings = (extra = {}) =>
   writeFileSync(
     settingsFile,
-    JSON.stringify({ "workbench.startupEditor": "none", "security.workspace.trust.enabled": false, "telemetry.telemetryLevel": "off", "update.mode": "none", "git.enabled": false, "workbench.trustedDomains.promptInTrustedWorkspace": true, "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true, "terminal.integrated.fontSize": 16, ...extra })
+    JSON.stringify({ "workbench.startupEditor": "none", "security.workspace.trust.enabled": false, "telemetry.telemetryLevel": "off", "update.mode": "none", "git.enabled": false, "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true, "terminal.integrated.fontSize": 16, ...extra })
   );
 settings();
 
@@ -45,6 +47,7 @@ async function until(what, fn, ms = 45000) {
 }
 
 let browser;
+let server;
 let page;
 try {
   // Connect once the window exists: a connection made earlier may never see it.
@@ -90,7 +93,14 @@ try {
   await page.screenshot({ path: marker("1-open-here.png") });
 
   // A link inside right-to-left text: find it by hovering, then Ctrl+click both ends.
-  await run("cls; 'مستندات https://example.com/fa را ببینید'");
+  // The default browser must ask this server for the page.
+  let visits = 0;
+  server = createServer((req, res) => {
+    if (req.url === "/fa") visits++;
+    res.end("ok");
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  await run(`cls; 'مستندات http://127.0.0.1:${server.address().port}/fa را ببینید'`);
   await sleep(1500);
   const screen = await frame.locator(".xterm-screen").boundingBox();
   const hits = [];
@@ -101,21 +111,18 @@ try {
   }
   if (hits.length < 5) throw new Error("no link found");
   await page.screenshot({ path: marker("4-link.png") });
-  const dialog = page.locator(".monaco-dialog-box");
   const at = (x) => page.mouse.click(screen.x + x, screen.y + 9);
   await at(hits[2]);
-  await sleep(700);
-  if (await dialog.count()) throw new Error("a plain click opened the link");
+  await sleep(3000);
+  if (visits) throw new Error("a plain click opened the link");
   for (const x of [hits[1], hits.at(-2)]) {
+    const before = visits;
     await page.keyboard.down("Control");
     await page.mouse.move(screen.x + x, screen.y + 9);
     await sleep(200);
     await at(x);
     await page.keyboard.up("Control");
-    await dialog.waitFor({ timeout: 5000 });
-    if (!(await dialog.innerText()).includes("https://example.com/fa")) throw new Error("wrong link: " + (await dialog.innerText()));
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "detached", timeout: 5000 });
+    await until("the browser to open the link", () => visits > before);
   }
   console.log(`ok: Ctrl+click opens a link in right-to-left text (columns at ${hits[0]}-${hits.at(-1)} px)`);
   await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
@@ -149,6 +156,8 @@ try {
   console.error(error);
   process.exitCode = 1;
 } finally {
+  server?.close();
+  server?.closeAllConnections();
   await browser?.close().catch(() => undefined);
   // Code.exe starts helper processes; end them all.
   if (code?.pid) try { execFileSync("taskkill", ["/PID", String(code.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
