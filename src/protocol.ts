@@ -14,12 +14,16 @@ export interface TerminalSettings {
 export type ToWebview =
   | { type: "settings"; settings: TerminalSettings }
   | { type: "output"; data: string }
+  | { type: "filesFound"; id: number; exists: boolean[] }
   | { type: "exit"; code: number };
 
 export type FromWebview =
   | { type: "ready"; cols: number; rows: number }
   | { type: "input"; data: string }
   | { type: "openLink"; uri: string }
+  | { type: "findFiles"; id: number; paths: string[] }
+  | { type: "openFile"; path: string; line?: number; column?: number }
+  | { type: "folder"; report: string }
   | { type: "resize"; cols: number; rows: number };
 
 /** Programs choose the links they print, so only web pages may open. Returns the address to open, or undefined. */

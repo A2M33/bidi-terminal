@@ -1,5 +1,5 @@
 // End-to-end check in a real VS Code on Windows, macOS or Linux: "Open in BiDi Terminal" on a
-// folder, links, find, restart after exit, and the error for a wrong shell path.
+// folder, web and file links, find, restart after exit, and the error for a wrong shell path.
 // There must be no "data" folder next to the VS Code executable: portable mode ignores the test's settings.
 // Linux needs xclip.
 // Opens a page of a local test server in your default browser and replaces the clipboard.
@@ -40,6 +40,7 @@ const demo = path.join(workDir, "demo");
 const folder = path.join(demo, "گزارش‌ها");
 mkdirSync(folder, { recursive: true });
 for (const f of ["گزارش ماهانه.pdf", "یادداشت ۱۴۰۵.txt"]) writeFileSync(path.join(folder, f), "");
+writeFileSync(path.join(folder, "برنامه.py"), "one\ntwo\nthree\nfour\n");
 const settingsFile = path.join(workDir, "user", "User", "settings.json");
 mkdirSync(path.dirname(settingsFile), { recursive: true });
 const settings = (extra = {}) =>
@@ -132,13 +133,17 @@ try {
   await run(sh.show(`مستندات http://127.0.0.1:${server.address().port}/fa را ببینید`));
   await sleep(1500);
   const screen = await frame.locator(".xterm-screen").boundingBox();
-  const hits = [];
-  for (let x = 4; x < Math.min(screen.width, 560); x += 8) {
-    await page.mouse.move(screen.x + x, screen.y + 9);
-    await sleep(40);
-    if (await frame.locator(".xterm-cursor-pointer").count()) hits.push(x);
-  }
-  if (hits.length < 5) throw new Error("no link found");
+  const linkInFirstRow = async () => {
+    const found = [];
+    for (let x = 4; x < Math.min(screen.width, 560); x += 8) {
+      await page.mouse.move(screen.x + x, screen.y + 9);
+      await sleep(40);
+      if (await frame.locator(".xterm-cursor-pointer").count()) found.push(x);
+    }
+    if (found.length < 5) throw new Error("no link found");
+    return found;
+  };
+  const hits = await linkInFirstRow();
   await page.screenshot({ path: marker("4-link.png") });
   const at = (x) => page.mouse.click(screen.x + x, screen.y + 9);
   await at(hits[2]);
@@ -155,6 +160,29 @@ try {
   }
   console.log(`ok: Ctrl+click opens a link in right-to-left text (columns at ${hits[0]}-${hits.at(-1)} px)`);
   await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
+
+  // File links: a position inside right-to-left text, then a name with a space.
+  const openFileLink = async (line, screenshot) => {
+    await run(sh.show(line));
+    await sleep(1500);
+    const found = await linkInFirstRow();
+    await page.screenshot({ path: marker(screenshot) });
+    await page.keyboard.down(mod);
+    await at(found[Math.floor(found.length / 2)]);
+    await page.keyboard.up(mod);
+  };
+  const backToTerminal = async () => {
+    await page.keyboard.press(`${mod}+w`);
+    await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
+  };
+  await openFileLink("خطا در برنامه.py:3:2 پیدا شد", "6-file-link.png");
+  await page.getByText("Ln 3, Col 2").waitFor({ timeout: 10000 });
+  await page.screenshot({ path: marker("7-file-open.png") });
+  await backToTerminal();
+  await openFileLink("یادداشت ۱۴۰۵.txt", "8-file-with-space.png");
+  await page.locator(".tab.active", { hasText: "یادداشت ۱۴۰۵.txt" }).waitFor({ timeout: 10000 });
+  await backToTerminal();
+  console.log("ok: Ctrl+click opens a file at its line, also when the name has a space");
 
   // Find: the newest match first, Enter goes up. The case of the copied text tells the matches apart.
   await run(sh.show("Report سلام", "report دنیا"));

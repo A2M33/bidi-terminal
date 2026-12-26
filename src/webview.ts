@@ -4,6 +4,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { BidiAddon } from "xterm-addon-bidi";
+import { FileLinkProvider } from "./file-links";
 import { FindBar } from "./find";
 import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
 import { isLetter } from "./keys";
@@ -43,9 +44,10 @@ function themeFromCss(finding = false): ITheme {
 
 const isMac = navigator.platform.startsWith("Mac");
 
-/** Opens a link on Ctrl+click (Cmd+click on macOS), like VS Code's terminal. */
+/** Links open on Ctrl+click (Cmd+click on macOS), like in VS Code's terminal. */
+const opensLink = (event: MouseEvent) => (isMac ? event.metaKey : event.ctrlKey);
 function openLink(event: MouseEvent, uri: string): void {
-  if (isMac ? event.metaKey : event.ctrlKey) vscode.postMessage({ type: "openLink", uri });
+  if (opensLink(event)) vscode.postMessage({ type: "openLink", uri });
 }
 
 /** Links whose text can differ from their address (OSC 8): show the address on hover. */
@@ -57,6 +59,31 @@ const linkHandler: ILinkHandler = {
 
 const term: Terminal = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss(), linkHandler });
 term.loadAddon(new WebLinksAddon(openLink));
+
+const fileQueries = new Map<number, (exists: boolean[]) => void>();
+let lastQuery = 0;
+const filesExist = (paths: string[]) =>
+  new Promise<boolean[]>((resolve) => {
+    const id = ++lastQuery;
+    fileQueries.set(id, resolve);
+    vscode.postMessage({ type: "findFiles", id, paths });
+  });
+term.registerLinkProvider(
+  new FileLinkProvider(term, filesExist, (event, { path, line, column }) => {
+    if (opensLink(event)) vscode.postMessage({ type: "openFile", path, line, column });
+  })
+);
+// Shells that report their folder: OSC 7 (fish, many zsh and bash setups) and OSC 9;9 (Windows prompts).
+term.parser.registerOscHandler(7, (report) => {
+  vscode.postMessage({ type: "folder", report });
+  return true;
+});
+term.parser.registerOscHandler(9, (data) => {
+  if (!data.startsWith("9;")) return false;
+  vscode.postMessage({ type: "folder", report: data.slice(2) });
+  return true;
+});
+
 const fit = new FitAddon();
 term.loadAddon(fit);
 term.open(document.getElementById("terminal")!);
@@ -132,6 +159,10 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
       break;
     case "output":
       term.write(message.data);
+      break;
+    case "filesFound":
+      fileQueries.get(message.id)?.(message.exists);
+      fileQueries.delete(message.id);
       break;
     case "exit":
       // Wait for pending output, then undo the screen, mouse and paste modes a killed program may have left on.

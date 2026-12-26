@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import { folderOf } from "./cwd";
+import { reportedFolder, resolveFile } from "./files";
 import { loadNodePty, type Pty } from "./pty";
 import { RTL_FONTS } from "./fonts";
 import { checkShell, shellArgs, shellEnv } from "./shell";
@@ -57,10 +58,18 @@ function openTerminal(context: vscode.ExtensionContext, folder?: string): void {
   let pty: Pty | undefined;
   let size = clampSize(80, 24);
   const disposables: vscode.Disposable[] = [];
+  const startFolder = () => folder ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME;
+  /** Where the shell says it is, for shells that report it. */
+  let shellFolder: string | undefined;
+  const findFile = (name: string) => {
+    const folders = [shellFolder, startFolder(), ...(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath)];
+    return resolveFile(name, [...new Set(folders.filter((f): f is string => f !== undefined))]);
+  };
 
   const start = () => {
     const shell = defaultShell();
-    const cwd = folder ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.USERPROFILE ?? process.env.HOME;
+    const cwd = startFolder();
+    shellFolder = undefined;
     try {
       checkShell(shell);
       pty = loadNodePty(vscode.env.appRoot).spawn(shell, shellArgs(shell, process.platform), {
@@ -100,6 +109,19 @@ function openTerminal(context: vscode.ExtensionContext, folder?: string): void {
           if (uri) void vscode.env.openExternal(vscode.Uri.parse(uri, true));
           break;
         }
+        case "findFiles":
+          post({ type: "filesFound", id: message.id, exists: message.paths.map((p) => findFile(p) !== undefined) });
+          break;
+        case "openFile": {
+          const file = findFile(message.path);
+          if (!file) break;
+          const at = new vscode.Position(Math.max((message.line ?? 1) - 1, 0), Math.max((message.column ?? 1) - 1, 0));
+          void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), message.line ? { selection: new vscode.Range(at, at) } : undefined);
+          break;
+        }
+        case "folder":
+          shellFolder = reportedFolder(message.report) ?? shellFolder;
+          break;
         case "resize":
           size = clampSize(message.cols, message.rows);
           pty?.resize(size.cols, size.rows);
