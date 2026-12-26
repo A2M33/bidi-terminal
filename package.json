@@ -2,7 +2,7 @@
   "name": "bidi-terminal",
   "displayName": "BiDi Terminal",
   "description": "A terminal that shows Persian, Arabic and Hebrew right: joined letters and right-to-left words",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "A2M33",
   "license": "MIT",
   "icon": "icon.png",
