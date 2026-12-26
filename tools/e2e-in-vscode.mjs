@@ -172,7 +172,7 @@ try {
     await page.keyboard.up(mod);
   };
   const backToTerminal = async () => {
-    await page.keyboard.press(`${mod}+w`);
+    await page.locator(".tab", { hasText: "BiDi Terminal" }).first().click();
     await frame.locator(".xterm").click({ position: { x: 300, y: 300 } });
   };
   await openFileLink("خطا در برنامه.py:3:2 پیدا شد", "6-file-link.png");

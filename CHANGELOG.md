@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- `Ctrl+Click` opens files named in the output (`Cmd+Click` on macOS), at the line and column if the program printed them. Persian, Arabic and Hebrew names work too.
+
 ## 0.4.1
 
 - macOS and Linux: Persian, Arabic and Hebrew file names show correctly when VS Code starts without a system locale. Before, `ls` printed codes such as `\332\257`.

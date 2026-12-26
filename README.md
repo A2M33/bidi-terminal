@@ -24,6 +24,8 @@ To start in a certain folder, right-click it in the Explorer and choose **Open i
 
 `Ctrl+Click` opens a web link (`Cmd+Click` on macOS), also inside right-to-left text.
 
+The same click opens a file that a program names in its output. `src/app.ts:12:3` opens at line 12, column 3. Names with spaces work if they are in quotes or alone on their line. After `cd`, relative names need a shell that reports its folder (OSC 7 or OSC 9;9); otherwise the extension looks in the folder where the terminal started and in your workspace folders.
+
 When the shell exits, press `Enter` to start it again in the same tab.
 
 Copy with `Ctrl+C` while text is selected (`Cmd+C` on macOS). Without a selection, `Ctrl+C` stops the running program.
