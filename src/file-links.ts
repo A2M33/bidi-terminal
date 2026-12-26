@@ -3,8 +3,13 @@ import { findPaths, type PathCandidate } from "./paths";
 
 type Cell = { x: number; y: number };
 
+/** How long an answer about a line stays fresh. */
+const FRESH_MS = 2000;
+
 /** Links on file names in the output. `exists` asks the extension which of the names are files. */
 export class FileLinkProvider implements ILinkProvider {
+  private last?: { text: string; exists: boolean[]; time: number };
+
   constructor(
     private readonly term: Terminal,
     private readonly exists: (paths: string[]) => Promise<boolean[]>,
@@ -15,7 +20,7 @@ export class FileLinkProvider implements ILinkProvider {
     const { text, cells } = this.readLine(row - 1);
     const candidates = findPaths(text);
     if (candidates.length === 0) return callback(undefined);
-    void this.exists(candidates.map((c) => c.path)).then((exists) => {
+    const answer = (exists: boolean[]) => {
       const kept: PathCandidate[] = [];
       candidates.forEach((c, i) => {
         if (exists[i] && !kept.some((k) => c.start < k.end && k.start < c.end)) kept.push(c);
@@ -27,7 +32,20 @@ export class FileLinkProvider implements ILinkProvider {
           activate: (event) => this.open(event, c),
         }))
       );
-    });
+    };
+    const ask = async () => {
+      const exists = await this.exists(candidates.map((c) => c.path));
+      this.last = { text, exists, time: Date.now() };
+      return exists;
+    };
+    // A click redraws the row, and xterm.js then asks again and holds back all links, web links
+    // too, until each provider has answered. Answer at once, or the click finds no link.
+    if (this.last?.text === text) {
+      answer(this.last.exists);
+      if (Date.now() - this.last.time > FRESH_MS) void ask();
+    } else {
+      void ask().then(answer);
+    }
   }
 
   /** The whole line around a row, wrapped rows included, with the cell of each character. */

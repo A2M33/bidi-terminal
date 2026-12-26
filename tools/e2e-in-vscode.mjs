@@ -89,10 +89,14 @@ try {
   };
   const openHere = async (name) => {
     const before = (await terminals()).length;
-    await page.locator(".explorer-folders-view .monaco-list-row", { hasText: name }).first().click({ button: "right" });
-    // VS Code ignores a click that comes right after the menu opens.
     const item = page.getByText("Open in BiDi Terminal", { exact: true });
-    await item.waitFor();
+    // The Explorer may be up before VS Code has loaded the extension's menu entry.
+    await until("the menu entry", async () => {
+      await page.keyboard.press("Escape");
+      await page.locator(".explorer-folders-view .monaco-list-row", { hasText: name }).first().click({ button: "right" });
+      return item.waitFor({ timeout: 3000 }).then(() => true);
+    });
+    // VS Code ignores a click that comes right after the menu opens.
     await sleep(600);
     await item.click();
     const all = await until("terminal webview", async () => ((await terminals()).length > before ? terminals() : undefined));

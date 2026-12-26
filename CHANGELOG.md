@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Fix: a quick `Ctrl+Click` on a web link sometimes did nothing in 0.5.0.
+
 ## 0.5.0
 
 - `Ctrl+Click` opens files named in the output (`Cmd+Click` on macOS), at the line and column if the program printed them. Persian, Arabic and Hebrew names work too.
