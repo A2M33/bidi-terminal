@@ -13,6 +13,7 @@ export interface TerminalSettings {
 
 export type ToWebview =
   | { type: "settings"; settings: TerminalSettings }
+  | { type: "started"; powerShell: boolean }
   | { type: "output"; data: string }
   | { type: "filesFound"; id: number; exists: boolean[] }
   | { type: "exit"; code: number };

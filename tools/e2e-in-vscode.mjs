@@ -218,6 +218,20 @@ try {
   if (newest !== "report" || older !== "Report") throw new Error(`find order: ${newest}, ${older}`);
   console.log("ok: Ctrl+F finds the newest match, Enter the one above it");
 
+  // Keys for programs with their own editor. The clipboard holds "Report" from the find check.
+  await run(`node '${path.join(extension, "tools", "log-keys.mjs")}' '${marker("keys.txt")}'`);
+  await sleep(2500);
+  await page.keyboard.press("Shift+Enter");
+  await sleep(500);
+  if (!mac) await page.keyboard.press(windows ? "Control+v" : "Control+Shift+v");
+  await sleep(1500);
+  await page.keyboard.press("q");
+  await until("the key log", () => readFileSync(marker("keys.txt"), "utf8").includes('"q"'));
+  const keys = readFileSync(marker("keys.txt"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).join("");
+  if (keys !== `\n${mac ? "" : "\x1b[200~Report\x1b[201~"}q`) throw new Error(`wrong keys: ${JSON.stringify(keys)}`);
+  console.log(`ok: Shift+Enter sends a new line${mac ? "" : ", the paste key pastes once"}`);
+  await sleep(1000);
+
   await run("exit 3");
   await sleep(2500);
   await page.screenshot({ path: marker("2-exit.png") });

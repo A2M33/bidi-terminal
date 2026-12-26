@@ -7,7 +7,7 @@ import { BidiAddon } from "xterm-addon-bidi";
 import { FileLinkProvider } from "./file-links";
 import { FindBar } from "./find";
 import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
-import { isLetter } from "./keys";
+import { isLetter, isPaste, shiftEnter } from "./keys";
 import type { FromWebview, TerminalSettings, ToWebview } from "./protocol";
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
@@ -43,6 +43,9 @@ function themeFromCss(finding = false): ITheme {
 }
 
 const isMac = navigator.platform.startsWith("Mac");
+const isWindows = navigator.platform.startsWith("Win");
+/** Whether the terminal runs PowerShell. */
+let powerShell = false;
 
 /** Links open on Ctrl+click (Cmd+click on macOS), like in VS Code's terminal. */
 const opensLink = (event: MouseEvent) => (isMac ? event.metaKey : event.ctrlKey);
@@ -145,8 +148,29 @@ term.attachCustomKeyEventHandler((e) => {
     term.clearSelection();
     return false;
   }
+  if (e.type === "keydown" && isPaste(e, { windows: isWindows, mac: isMac, bracketedPaste: term.modes.bracketedPasteMode, powerShell })) {
+    // Keep the browser and VS Code from pasting a second time.
+    e.preventDefault();
+    e.stopPropagation();
+    void paste();
+    return false;
+  }
+  const newLine = shiftEnter(e, term.modes.bracketedPasteMode);
+  if (newLine) {
+    // Also swallow the keypress that follows, which would send Enter.
+    e.preventDefault();
+    if (e.type === "keydown") term.input(newLine);
+    return false;
+  }
   return true;
 });
+
+async function paste(): Promise<void> {
+  const text = await navigator.clipboard.readText().catch(() => "");
+  if (text) term.paste(text);
+  // No text, maybe an image: let the program look at the clipboard.
+  else term.input("\x16");
+}
 
 term.onData((data) => vscode.postMessage({ type: "input", data }));
 term.onResize(({ cols, rows }) => vscode.postMessage({ type: "resize", cols, rows }));
@@ -156,6 +180,9 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
   switch (message.type) {
     case "settings":
       void applySettings(message.settings);
+      break;
+    case "started":
+      powerShell = message.powerShell;
       break;
     case "output":
       term.write(message.data);

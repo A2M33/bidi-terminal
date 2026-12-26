@@ -18,6 +18,10 @@ export function shellArgs(shell: string, platform: NodeJS.Platform): string[] {
   return platform === "darwin" && ["zsh", "bash", "fish"].includes(path.posix.basename(shell)) ? ["-l"] : [];
 }
 
+export function isPowerShell(shell: string): boolean {
+  return /(^|[\\/])(powershell|pwsh)(\.exe)?$/i.test(shell);
+}
+
 /** node-pty reports a missing shell on Windows only; elsewhere the terminal would just exit. */
 export function checkShell(shell: string): void {
   if (path.isAbsolute(shell) && !existsSync(shell)) throw new Error(`File not found: ${shell}`);

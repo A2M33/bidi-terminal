@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2
+
+- `Shift+Enter` starts a new line in Claude Code. Before, it sent the message.
+- Windows: `Ctrl+V` pastes in cmd, Git Bash and Claude Code. Before, it worked at the PowerShell prompt only.
+- `Ctrl+Shift+V` pastes on Windows and Linux.
+
 ## 0.5.1
 
 - Fix: a quick `Ctrl+Click` on a web link sometimes did nothing in 0.5.0.

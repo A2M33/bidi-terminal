@@ -4,7 +4,7 @@ import { folderOf } from "./cwd";
 import { reportedFolder, resolveFile } from "./files";
 import { loadNodePty, type Pty } from "./pty";
 import { RTL_FONTS } from "./fonts";
-import { checkShell, shellArgs, shellEnv } from "./shell";
+import { checkShell, isPowerShell, shellArgs, shellEnv } from "./shell";
 import { clampSize, webLink, type FromWebview, type TerminalSettings, type ToWebview } from "./protocol";
 
 let counter = 0;
@@ -84,6 +84,7 @@ function openTerminal(context: vscode.ExtensionContext, folder?: string): void {
       post({ type: "output", data: `\x1b[31m${text.replace(/\r?\n/g, "\r\n")}\x1b[0m\r\n\x1b[2m[press Enter to try again]\x1b[0m\r\n` });
       return;
     }
+    post({ type: "started", powerShell: isPowerShell(shell) });
     const out = pty.onData((data) => post({ type: "output", data }));
     const exit = pty.onExit(({ exitCode }) => {
       post({ type: "exit", code: exitCode });

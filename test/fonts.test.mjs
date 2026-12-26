@@ -37,6 +37,27 @@ test("finds shortcut letters on other keyboard layouts", async () => {
   assert.ok(isLetter({ key: "c", code: "KeyI" }, "c")); // and c is here
 });
 
+test("pastes with Ctrl+V on Windows, except at a PowerShell prompt", async () => {
+  const { isPaste } = await load("keys");
+  const key = (more) => ({ key: "v", code: "KeyV", ctrlKey: true, shiftKey: false, altKey: false, metaKey: false, ...more });
+  const on = (more) => ({ windows: true, mac: false, bracketedPaste: false, powerShell: false, ...more });
+  assert.ok(isPaste(key(), on()));
+  assert.ok(isPaste(key({ key: "ر" }), on())); // Persian layout
+  assert.ok(!isPaste(key(), on({ powerShell: true })));
+  assert.ok(isPaste(key(), on({ powerShell: true, bracketedPaste: true }))); // Claude Code inside PowerShell
+  assert.ok(!isPaste(key(), on({ windows: false, bracketedPaste: true })));
+  assert.ok(isPaste(key({ key: "V", shiftKey: true }), on({ windows: false })));
+  assert.ok(!isPaste(key({ ctrlKey: false }), on()));
+});
+
+test("sends a line feed for Shift+Enter to programs with their own editor", async () => {
+  const { shiftEnter } = await load("keys");
+  const enter = { key: "Enter", code: "Enter", ctrlKey: false, shiftKey: true, altKey: false, metaKey: false };
+  assert.equal(shiftEnter(enter, true), "\n");
+  assert.equal(shiftEnter(enter, false), undefined);
+  assert.equal(shiftEnter({ ...enter, shiftKey: false }, true), undefined);
+});
+
 test("opens web links only", () => {
   assert.equal(webLink("https://example.com/a?b=1"), "https://example.com/a?b=1");
   assert.equal(webLink("http://localhost:3000"), "http://localhost:3000/");
