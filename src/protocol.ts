@@ -1,4 +1,5 @@
 /** Messages between the extension and the terminal webview. */
+import type { CursorStyle, InactiveCursorStyle } from "./terminal-options";
 
 export interface TerminalSettings {
   fontFamily: string;
@@ -7,6 +8,10 @@ export interface TerminalSettings {
   rtlFontScale: number;
   fontSize: number;
   lineHeight: number;
+  scrollback: number;
+  cursorBlink: boolean;
+  cursorStyle: CursorStyle;
+  cursorInactiveStyle: InactiveCursorStyle;
   direction: "auto" | "ltr" | "rtl";
   reorder: "auto" | "always" | "never";
 }

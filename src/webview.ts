@@ -8,6 +8,7 @@ import { FileLinkProvider } from "./file-links";
 import { FindBar } from "./find";
 import { RTL_ALIAS, rtlFontFace, withRtlFallback } from "./fonts";
 import { isLetter, isPaste, shiftEnter } from "./keys";
+import { DEFAULT_SCROLLBACK } from "./terminal-options";
 import type { FromWebview, TerminalSettings, ToWebview } from "./protocol";
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
@@ -60,7 +61,7 @@ const linkHandler: ILinkHandler = {
   leave: () => term.element!.removeAttribute("title"),
 };
 
-const term: Terminal = new Terminal({ allowProposedApi: true, cursorBlink: true, scrollback: 5000, theme: themeFromCss(), linkHandler });
+const term: Terminal = new Terminal({ allowProposedApi: true, scrollback: DEFAULT_SCROLLBACK, theme: themeFromCss(), linkHandler });
 term.loadAddon(new WebLinksAddon(openLink));
 
 const fileQueries = new Map<number, (exists: boolean[]) => void>();
@@ -102,12 +103,17 @@ let bidi: BidiAddon | undefined;
 const fontStyle = document.createElement("style");
 document.head.appendChild(fontStyle);
 
+let lastSettings: TerminalSettings | undefined;
+
 async function applySettings(s: TerminalSettings): Promise<void> {
+  lastSettings = s;
   let family = s.fontFamily;
   if (s.rtlFonts.length > 0) {
     fontStyle.textContent = rtlFontFace(s.rtlFonts, s.rtlFontScale);
     // Load the alias before xterm.js measures and rasterizes with it.
     await document.fonts.load(`${s.fontSize}px "${RTL_ALIAS}"`, "سא").catch(() => undefined);
+    // Newer settings arrived while the font loaded.
+    if (lastSettings !== s) return;
     family = withRtlFallback(family, [RTL_ALIAS]);
   } else {
     fontStyle.textContent = "";
@@ -115,6 +121,10 @@ async function applySettings(s: TerminalSettings): Promise<void> {
   term.options.fontFamily = family;
   term.options.fontSize = s.fontSize;
   term.options.lineHeight = s.lineHeight;
+  term.options.scrollback = s.scrollback;
+  term.options.cursorBlink = s.cursorBlink;
+  term.options.cursorStyle = s.cursorStyle;
+  term.options.cursorInactiveStyle = s.cursorInactiveStyle;
   if (!bidi || bidi.options.direction !== s.direction || bidi.options.reorder !== s.reorder) {
     bidi?.dispose();
     bidi = new BidiAddon({ direction: s.direction, reorder: s.reorder });

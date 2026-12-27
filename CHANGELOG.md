@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The terminal follows `terminal.integrated.scrollback`, `cursorStyle`, `cursorStyleInactive` and `cursorBlinking`. The cursor no longer blinks unless you turn blinking on in VS Code.
+- Fix: two quick settings changes could leave the older font in place.
+
 ## 0.5.2
 
 - `Shift+Enter` starts a new line in Claude Code. Before, it sent the message.

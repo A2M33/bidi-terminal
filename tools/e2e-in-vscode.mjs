@@ -218,6 +218,26 @@ try {
   if (newest !== "report" || older !== "Report") throw new Error(`find order: ${newest}, ${older}`);
   console.log("ok: Ctrl+F finds the newest match, Enter the one above it");
 
+  // VS Code's scrollback setting: the first of 100 lines is found, and is gone after a limit of 10 lines.
+  await run(sh.show("top-line", ...Array.from({ length: 100 }, (_, i) => `row ${i}`)));
+  await sleep(1500);
+  await page.keyboard.press(`${mod}+f`);
+  await input.fill("top-line");
+  await sleep(500);
+  if (await frame.getByText("No results").count()) throw new Error("the first line is missing before the scrollback limit");
+  await page.keyboard.press("Escape");
+  settings({ "terminal.integrated.scrollback": 10, "terminal.integrated.cursorStyle": "line" });
+  await sleep(2000);
+  await page.screenshot({ path: marker("9-cursor-line.png") });
+  await page.keyboard.press(`${mod}+f`);
+  await input.fill("");
+  await input.fill("top-line");
+  await frame.getByText("No results").waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  settings();
+  await sleep(1500);
+  console.log("ok: follows VS Code's scrollback setting");
+
   // Keys for programs with their own editor. The clipboard holds "Report" from the find check.
   await run(`node '${path.join(extension, "tools", "log-keys.mjs")}' '${marker("keys.txt")}'`);
   await sleep(2500);

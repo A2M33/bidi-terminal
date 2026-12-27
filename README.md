@@ -16,7 +16,7 @@ In VS Code, download the `.vsix` file from the [latest release](https://github.c
 
 ## Use
 
-Open the command palette and run **BiDi Terminal: New BiDi Terminal**. The tab follows your terminal font, font size and color theme.
+Open the command palette and run **BiDi Terminal: New BiDi Terminal**. The tab follows your terminal font, font size, cursor and color theme. It keeps 5000 lines of output, or the number in `terminal.integrated.scrollback` if you set one.
 
 To start in a certain folder, right-click it in the Explorer and choose **Open in BiDi Terminal**. On a file, the terminal starts in the folder that holds it.
 
@@ -38,7 +38,7 @@ Copy with `Ctrl+C` while text is selected (`Cmd+C` on macOS). Without a selectio
 |---|---|---|
 | `bidiTerminal.shell` | VS Code's default shell | Shell to run |
 | `bidiTerminal.direction` | `auto` | Paragraph direction of each line: `auto`, `ltr` or `rtl` |
-| `bidiTerminal.reorder` | `auto` | `auto` reorders shell output and leaves full-screen programs, which lay out their own right-to-left text, to letter joining only |
+| `bidiTerminal.reorder` | `auto` | `auto` reorders shell output and leaves full-screen programs, which lay out their own right-to-left text, to letter joining only. `always` reorders those too, `never` only joins letters |
 | `bidiTerminal.rtlFonts` | per system | Font for Persian, Arabic and Hebrew letters: Tahoma on Windows, Geeza Pro on macOS, Noto Sans Arabic on Linux. `[]` turns it off |
 | `bidiTerminal.rtlFontScale` | `85` | Size of that font in percent. Lower it if the first letter of a word looks cut off |
 

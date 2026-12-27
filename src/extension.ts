@@ -5,6 +5,7 @@ import { reportedFolder, resolveFile } from "./files";
 import { loadNodePty, type Pty } from "./pty";
 import { RTL_FONTS } from "./fonts";
 import { checkShell, isPowerShell, shellArgs, shellEnv } from "./shell";
+import { cursorStyle, inactiveCursorStyle, scrollbackLines } from "./terminal-options";
 import { clampSize, webLink, type FromWebview, type TerminalSettings, type ToWebview } from "./protocol";
 
 let counter = 0;
@@ -26,12 +27,18 @@ function readSettings(): TerminalSettings {
   const own = vscode.workspace.getConfiguration("bidiTerminal");
   const family = term.get<string>("fontFamily") || editor.get<string>("fontFamily") || "monospace";
   const scale = own.get<number>("rtlFontScale") ?? 85;
+  // VS Code's default is 1000 lines; keep ours unless the user chose a number.
+  const scrollback = term.inspect<number>("scrollback");
   return {
     fontFamily: family,
     rtlFonts: own.get<string[] | null>("rtlFonts") ?? RTL_FONTS[process.platform] ?? [],
     rtlFontScale: Math.min(Math.max(scale, 50), 150),
     fontSize: term.get<number>("fontSize") || editor.get<number>("fontSize") || 14,
     lineHeight: term.get<number>("lineHeight") || 1,
+    scrollback: scrollbackLines(scrollback?.workspaceFolderValue ?? scrollback?.workspaceValue ?? scrollback?.globalValue),
+    cursorBlink: term.get<boolean>("cursorBlinking") ?? false,
+    cursorStyle: cursorStyle(term.get("cursorStyle")),
+    cursorInactiveStyle: inactiveCursorStyle(term.get("cursorStyleInactive")),
     direction: own.get("direction") ?? "auto",
     reorder: own.get("reorder") ?? "auto",
   };
