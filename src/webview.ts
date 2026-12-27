@@ -121,7 +121,10 @@ async function applySettings(s: TerminalSettings): Promise<void> {
   term.options.fontFamily = family;
   term.options.fontSize = s.fontSize;
   term.options.lineHeight = s.lineHeight;
-  term.options.scrollback = s.scrollback;
+  if (term.options.scrollback !== s.scrollback) {
+    term.options.scrollback = s.scrollback;
+    findBar.reset();
+  }
   term.options.cursorBlink = s.cursorBlink;
   term.options.cursorStyle = s.cursorStyle;
   term.options.cursorInactiveStyle = s.cursorInactiveStyle;
@@ -133,9 +136,7 @@ async function applySettings(s: TerminalSettings): Promise<void> {
   fit.fit();
 }
 
-const search = new SearchAddon();
-term.loadAddon(search);
-const findBar = new FindBar(term, search, () => applyTheme());
+const findBar = new FindBar(term, () => new SearchAddon(), () => applyTheme());
 function applyTheme(): void {
   term.options.theme = themeFromCss(findBar.isOpen);
 }

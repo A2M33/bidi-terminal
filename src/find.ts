@@ -9,12 +9,15 @@ export class FindBar {
   private readonly bar = document.createElement("div");
   private readonly input = document.createElement("input");
   private readonly status = document.createElement("span");
+  private search: SearchAddon;
 
   constructor(
     private readonly term: Terminal,
-    private readonly search: SearchAddon,
+    private readonly newSearch: () => SearchAddon,
     private readonly onToggle: () => void
   ) {
+    this.search = this.newSearch();
+    term.loadAddon(this.search);
     this.bar.id = "find";
     this.bar.hidden = true;
     this.input.type = "text";
@@ -57,6 +60,13 @@ export class FindBar {
     this.status.textContent = "";
     this.input.focus();
     this.input.select();
+  }
+
+  /** Forgets the lines the search addon has cached. It does not notice when a smaller scrollback drops lines. */
+  reset(): void {
+    this.search.dispose();
+    this.search = this.newSearch();
+    this.term.loadAddon(this.search);
   }
 
   /** Closes the bar. The match stays selected, so it can be copied. */
