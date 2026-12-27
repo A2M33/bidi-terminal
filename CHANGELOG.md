@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.3
 
 - The terminal follows `terminal.integrated.scrollback`, `cursorStyle`, `cursorStyleInactive` and `cursorBlinking`. The cursor no longer blinks unless you turn blinking on in VS Code.
 - Fix: two quick settings changes could leave the older font in place.
+- Fix: after the scrollback got smaller, `Ctrl+F` could still find lines that were gone.
 
 ## 0.5.2
 
